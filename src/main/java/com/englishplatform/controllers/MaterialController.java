@@ -2,6 +2,7 @@ package com.englishplatform.controllers;
 
 import com.englishplatform.model.Material;
 import com.englishplatform.model.User;
+import com.englishplatform.service.FileStorageService;
 import com.englishplatform.service.MaterialService;
 import com.englishplatform.service.UserService;
 import org.springframework.http.HttpStatus;
@@ -28,10 +29,13 @@ public class MaterialController {
 
     private final MaterialService materialService;
     private final UserService userService;
+    private final FileStorageService fileStorage;
 
-    public MaterialController(MaterialService materialService, UserService userService) {
+    public MaterialController(MaterialService materialService, UserService userService,
+                              FileStorageService fileStorage) {
         this.materialService = materialService;
         this.userService = userService;
+        this.fileStorage = fileStorage;
     }
 
     @GetMapping
@@ -60,14 +64,27 @@ public class MaterialController {
     @PutMapping("/{id}")
     public Material update(@PathVariable Long id, @RequestBody MaterialRequest request) {
         String level = validate(request);
-        return materialService.update(id, request.getTitle().trim(), level, request.getFileUrl().trim(),
+        String oldFileUrl = materialService.getById(id).getFileUrl();
+        Material updated = materialService.update(id, request.getTitle().trim(), level, request.getFileUrl().trim(),
                 imageOf(request, level));
+        removeFileIfUnused(oldFileUrl);
+        return updated;
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
+        String fileUrl = materialService.getById(id).getFileUrl();
         materialService.remove(id);
+        removeFileIfUnused(fileUrl);
+    }
+
+    /** Deletes an uploaded PDF from disk when no material points to it any more. */
+    private void removeFileIfUnused(String fileUrl) {
+        boolean stillUsed = materialService.getAll().stream().anyMatch(m -> fileUrl.equals(m.getFileUrl()));
+        if (!stillUsed) {
+            fileStorage.deleteByUrl(fileUrl);
+        }
     }
 
     private String validate(MaterialRequest request) {

@@ -38,15 +38,17 @@ public class UserController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public User create(@RequestBody UserRequest request) {
-        validate(request);
+        validate(request, true);
         return userService.add(request.getName().trim(), request.getEmail().trim(), request.getPassword(),
                 request.getRole(), request.getImageUrl());
     }
 
     @PutMapping("/{id}")
     public User update(@PathVariable Long id, @RequestBody UserRequest request) {
-        validate(request);
-        return userService.update(id, request.getName().trim(), request.getEmail().trim(), request.getPassword(),
+        validate(request, false);
+        // an empty password on edit means "keep the current one" (the password is never sent to the client)
+        String password = isBlank(request.getPassword()) ? userService.getById(id).getPassword() : request.getPassword();
+        return userService.update(id, request.getName().trim(), request.getEmail().trim(), password,
                 request.getRole(), request.getImageUrl());
     }
 
@@ -56,9 +58,9 @@ public class UserController {
         userService.remove(id);
     }
 
-    private void validate(UserRequest request) {
-        if (isBlank(request.getName()) || isBlank(request.getEmail()) || isBlank(request.getPassword())
-                || request.getRole() == null) {
+    private void validate(UserRequest request, boolean passwordRequired) {
+        if (isBlank(request.getName()) || isBlank(request.getEmail())
+                || (passwordRequired && isBlank(request.getPassword())) || request.getRole() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name, email, password and role are required");
         }
     }
