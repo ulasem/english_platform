@@ -1,4 +1,4 @@
-# Semochko_Lab9
+# English Platform
 
 Spring Boot server with an H2 database (JDBC + JdbcTemplate) and HTML/JavaScript client for the English teacher platform.
 
